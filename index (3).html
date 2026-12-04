@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#050403">
+<title>S.A.I.F.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@200;300;400;600&family=JetBrains+Mono:wght@300;400&family=Tajawal:wght@300;400;500&display=swap" rel="stylesheet">
+<!-- Free AI: Puter.js (no API key; each user signs in to a free Puter account) -->
+<script src="https://js.puter.com/v2/"></script>
+<style>
+/* ============================================================
+   S.A.I.F. — "the abyss" interface
+   VOICE   quiet, confident, a voice answering from the dark
+   IDEA    you speak into a void; a living sound-wave answers
+   PICTURE one colour-shifting orb of sound rings, camera seen inside it
+   COLOUR  warm black and molten gold: champagne → gold → bronze
+   TYPE    Sora (thin) + JetBrains Mono for system whispers; Tajawal for Arabic
+   ============================================================ */
+:root{--ink:#f6edd8;--dim:rgba(246,237,216,.45);--faint:rgba(224,184,74,.22);--c1:#f2d27a;--c2:#d4af37;--c3:#9c6b22;--amber:#e3a85a;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#050403;color:var(--ink);overflow:hidden}
+body{font:300 16px/1.5 Sora,system-ui,sans-serif;letter-spacing:.01em}
+html[lang=ar] body{font-family:Tajawal,Sora,system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#void{position:fixed;inset:0;width:100%;height:100%;display:block}
+.stage{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  padding:calc(var(--st) + 14px) 18px calc(var(--sb) + 14px)}
+
+/* top whisper bar */
+.top{display:flex;align-items:center;gap:10px}
+.mark{font:400 12px/1 "JetBrains Mono",monospace;letter-spacing:.45em;color:var(--dim);direction:ltr;unicode-bidi:isolate}
+.top .sp{flex:1}
+.ghost{height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--faint);background:rgba(255,255,255,.02);
+  font:400 12px/1 "JetBrains Mono",monospace;letter-spacing:.12em;color:var(--dim);cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:.25s}
+.ghost:hover,.ghost:focus-visible{color:var(--ink);border-color:rgba(242,210,122,.6);outline:none}
+.ghost .d{width:6px;height:6px;border-radius:50%;background:var(--faint)}
+.ghost .d.on{background:#f2d27a;box-shadow:0 0 10px #f2d27a}
+html[lang=ar] .ghost{font-family:Tajawal;letter-spacing:0;font-size:14px}
+
+/* centre: the orb lives on the canvas; the camera "portal" sits inside it */
+.mid{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
+.portalWrap{position:relative;min-height:0}
+#portal{position:absolute;left:50%;top:50%;width:var(--pr,200px);height:var(--pr,200px);transform:translate(-50%,-50%) scale(.6);
+  border-radius:50%;overflow:hidden;opacity:0;transition:opacity .8s,transform .8s cubic-bezier(.2,.8,.2,1),width .6s,height .6s;cursor:pointer;
+  -webkit-mask-image:radial-gradient(circle,#000 58%,transparent 72%);mask-image:radial-gradient(circle,#000 58%,transparent 72%)}
+#portal.on{opacity:.92;transform:translate(-50%,-50%) scale(1)}
+#portal.big{--pr:min(78vw,70vh)!important}
+#portal video{width:100%;height:100%;object-fit:cover;filter:sepia(.35) saturate(1.1) contrast(1.05)}
+#portal video.mirror{transform:scaleX(-1)}
+#portal::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,transparent 45%,rgba(60,38,6,.6));mix-blend-mode:screen;pointer-events:none}
+.state{position:absolute;left:0;right:0;bottom:6%;text-align:center;font:300 12px/1 "JetBrains Mono",monospace;letter-spacing:.5em;
+  color:var(--dim);text-transform:lowercase;pointer-events:none;transition:color .4s}
+html[lang=ar] .state{font-family:Tajawal;letter-spacing:.1em;font-size:15px}
+</style>
+</head>
+<body>
+<canvas id="void" aria-hidden="true"></canvas>
+<div class="stage">
+  <div class="top">
+    <span class="mark">S·A·I·F</span><span class="sp"></span>
+    <button class="ghost" id="aiBtn"><span class="d" id="aiDot"></span><span id="aiTxt" data-t="connect">connect ai</span></button>
+    <button class="ghost" id="langBtn" aria-label="Language">EN · ع</button>
+  </div>
+
+  <div class="mid">
+    <div class="portalWrap" id="portalWrap">
+      <div id="portal" title="Tap to enlarge"><video id="video" playsinline muted autoplay></video></div>
+      <div class="state" id="stateTxt">idle</div>
+    </div>
+
+<style>
+/* transcript: words surface from the dark and sink back into it */
+.words{position:relative;width:min(680px,100%);margin:0 auto;height:min(34vh,320px);overflow-y:auto;padding:40px 4px 8px;
+  display:flex;flex-direction:column;gap:14px;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(transparent,#000 42%);mask-image:linear-gradient(transparent,#000 42%)}
+.words::-webkit-scrollbar{display:none}
+.m{max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;animation:surface .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes surface{from{opacity:0;filter:blur(6px);transform:translateY(10px)}}
+.m.user{align-self:flex-end;text-align:end;color:var(--dim);font-size:15px}
+.m.bot{align-self:flex-start;font-size:clamp(17px,2.1vw,21px);font-weight:300;line-height:1.45;
+  background:linear-gradient(90deg,#fff6dc,#f2d27a 55%,#d4af37);-webkit-background-clip:text;background-clip:text;color:transparent}
+.m.bot a{color:var(--c1);-webkit-text-fill-color:var(--c1)}
+.m img{display:block;width:96px;height:96px;object-fit:cover;border-radius:50%;margin-top:8px;margin-inline-start:auto;opacity:.85}
+.act{align-self:flex-start;font:300 12px/1.4 "JetBrains Mono",monospace;color:var(--amber);opacity:.8;letter-spacing:.04em;animation:surface .6s both}
+.act::before{content:"→ "}
+.timer{align-self:center;font:200 34px/1 Sora;letter-spacing:.1em;color:var(--c1);text-shadow:0 0 24px rgba(242,210,122,.6)}
+.hints{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;margin-top:auto}
+.hint{border:0;background:none;padding:6px 2px;color:var(--dim);font-size:14px;cursor:pointer;border-bottom:1px solid var(--faint);transition:.25s}
+.hint:hover,.hint:focus-visible{color:var(--ink);border-color:var(--c1);outline:none}
+</style>
+    <div class="words" id="log" aria-live="polite"><div class="hints" id="chips"></div></div>
+  </div>
+
+<style>
+/* the dock: thin glass, one large mic, everything else a quiet glyph */
+.dock{width:min(680px,100%);margin:0 auto;display:grid;gap:12px}
+.row{display:flex;align-items:center;justify-content:center;gap:clamp(6px,2vw,14px)}
+.g{width:44px;height:44px;border-radius:50%;border:1px solid var(--faint);background:rgba(255,255,255,.025);display:grid;place-items:center;cursor:pointer;transition:.25s;position:relative}
+.g svg{width:18px;height:18px;stroke:var(--dim);fill:none;stroke-width:1.5;transition:.25s}
+.g:hover,.g:focus-visible{border-color:rgba(242,210,122,.6);outline:none}.g:hover svg{stroke:var(--ink)}
+.g.on{border-color:var(--c1);box-shadow:0 0 18px rgba(242,210,122,.35)}.g.on svg{stroke:var(--c1)}
+.g[data-tip]::after{content:attr(data-tip);position:absolute;bottom:52px;left:50%;transform:translateX(-50%);white-space:nowrap;font:300 11px "JetBrains Mono";letter-spacing:.08em;color:var(--dim);opacity:0;pointer-events:none;transition:.2s}
+.g:hover::after{opacity:1}
+.mic{width:76px;height:76px;border-radius:50%;border:0;cursor:pointer;position:relative;margin:0 6px;
+  background:radial-gradient(circle at 35% 30%,#fffaf0 0%,#f7e3a1 18%,#e0b84a 42%,#a8741a 78%,#3a2606 100%);
+  box-shadow:0 0 0 1px rgba(255,240,200,.2),0 0 40px rgba(224,184,74,.4),0 0 90px rgba(168,116,26,.3);transition:transform .3s}
+.mic::before{content:"";position:absolute;inset:-10px;border-radius:50%;border:1px solid rgba(242,210,122,.45);opacity:0}
+.mic.on{transform:scale(1.06);background:radial-gradient(circle at 35% 30%,#fff 0%,#fff0bf 22%,#f2c14e 48%,#b8741c 82%,#3a2606 100%)}
+.mic.on::before{animation:ring 1.4s ease-out infinite}
+@keyframes ring{from{opacity:.9;transform:scale(.9)}to{opacity:0;transform:scale(1.5)}}
+.mic svg{width:26px;height:26px;stroke:#1a1003;fill:none;stroke-width:1.8}
+form.say{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--faint);padding:2px 2px 2px 8px;transition:border-color .3s}
+form.say:focus-within{border-color:var(--c1)}
+form.say input{flex:1;height:48px;border:0;background:none;outline:none;font-size:16px;font-weight:300}
+form.say input::placeholder{color:rgba(232,241,255,.3)}
+.send{width:44px;height:44px;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+.send svg{width:20px;height:20px;stroke:var(--dim);fill:none;stroke-width:1.5}
+.send:hover svg{stroke:var(--c1)}
+html[dir=rtl] .send svg{transform:scaleX(-1)}
+/* agent trace drawer */
+.trace{position:fixed;top:calc(var(--st) + 64px);inset-inline-end:18px;width:min(340px,calc(100vw - 36px));max-height:52vh;overflow-y:auto;
+  padding:16px 18px;border:1px solid var(--faint);border-radius:16px;background:rgba(12,9,4,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  font:300 12px/1.55 "JetBrains Mono",monospace;color:var(--dim);transform:translateY(-8px);opacity:0;pointer-events:none;transition:.3s}
+.trace.open{opacity:1;transform:none;pointer-events:auto}
+.trace h2{margin:0 0 8px;font:400 11px "JetBrains Mono";letter-spacing:.3em;color:var(--c1)}
+.trace .mt{margin:0 0 10px;color:var(--dim)}.lnk{border:0;background:none;color:var(--c1);cursor:pointer;font:inherit;padding:0;text-decoration:underline}
+.words .card{align-self:stretch;border:1px solid var(--faint);border-radius:16px;padding:14px 16px;background:rgba(224,184,74,.05);display:grid;gap:6px;font-size:15px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;animation:surface .6s both}
+.words .card b{font-weight:400;color:var(--c1)}
+.cbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.cbtn{min-height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--c2);background:rgba(224,184,74,.12);color:var(--c1);display:inline-flex;align-items:center;text-decoration:none;cursor:pointer;font-size:14px}
+.cbtn:hover{background:rgba(224,184,74,.25)}
+.trace ol{margin:0;padding-inline-start:18px}.trace b{color:var(--ink);font-weight:400}
+@media (max-width:600px){.g{width:40px;height:40px}.mic{width:68px;height:68px}.words{height:30vh}}
+</style>
+  <div class="dock">
+    <div class="row">
+      <button class="g" id="camBtn" data-tip="camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M3 8h3.5l2-3h7l2 3H21v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
+      <button class="g" id="flipBtn" data-tip="front / back" aria-label="Switch front and back camera"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/></svg></button>
+      <button class="g" id="seeBtn" data-tip="what do you see?" aria-label="What do you see?"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
+      <button class="mic" id="micBtn" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button class="g on" id="voiceBtn" data-tip="voice replies" aria-label="Voice replies"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+      <button class="g" id="handsBtn" data-tip="hands-free" aria-label="Hands-free conversation"><svg viewBox="0 0 24 24"><path d="M3 12h2l2-5 3 10 3-14 3 12 2-3h3"/></svg></button>
+      <button class="g on" id="deepBtn" data-tip="deep thinking" aria-label="Deep thinking mode"><svg viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V5a2 2 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0"/></svg></button>
+      <button class="g" id="traceBtn" data-tip="agent trace" aria-label="Agent trace"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="18" r="2"/><path d="M8 6h4a4 4 0 0 1 4 4M16 14a4 4 0 0 1-4 4H8"/></svg></button>
+    </div>
+    <form class="say" id="form">
+      <input id="txt" autocomplete="off" enterkeyhint="send" placeholder="speak into the dark…">
+      <button class="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </div>
+</div>
+<style>
+.gate{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:rgba(5,4,3,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .35s;z-index:5}
+.gate.open{opacity:1;pointer-events:auto}
+.gcard{width:min(420px,100%);text-align:center;padding:36px 28px;border:1px solid var(--faint);border-radius:24px;background:radial-gradient(circle at 50% 0%,rgba(224,184,74,.14),rgba(12,9,4,.92) 60%)}
+.gcard .orb{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffaf0,#e0b84a 45%,#3a2606);box-shadow:0 0 40px rgba(224,184,74,.5)}
+.gcard h2{margin:0 0 10px;font:300 24px/1.2 Sora;letter-spacing:.06em;color:var(--c1)}
+.gcard p{margin:0 0 22px;color:var(--dim);font-size:15px}
+.gbtn{width:100%;min-height:50px;border:0;border-radius:25px;cursor:pointer;font-weight:600;font-size:16px;color:#1a1003;background:linear-gradient(180deg,#f7e3a1,#e0b84a);box-shadow:0 0 24px rgba(224,184,74,.35)}
+.glink{margin-top:12px;border:0;background:none;color:var(--dim);cursor:pointer;font-size:14px;min-height:44px}
+#gateMsg{margin:14px 0 0;min-height:1em;color:var(--c1);font-size:14px}
+</style>
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
+  <div class="gcard"><div class="orb"></div><h2 id="gateT" data-t="gateT">Activate S.A.I.F.</h2><p data-t="gateB"></p>
+    <button class="gbtn" id="gateGo" data-t="gateGo">Sign in to Puter (free)</button>
+    <p id="gateMsg" aria-live="polite"></p>
+    <button class="glink" id="gateSkip" data-t="gateSkip">not now</button></div>
+</div>
+<aside class="trace" id="trace"><h2 data-t="agentLog">AGENT TRACE</h2><p class="mt">model: <span id="modelTag">–</span> · <button class="lnk" id="newBtn" data-t="newChat">new conversation</button></p><ol id="steps"><li data-t="noSteps">waiting for a task…</li></ol></aside>
+
+<script>
+{
+/* ===================== 1. LANGUAGE ===================== */
+const T = {
+  en:{connect:"connect ai",connected:"ai online",agentLog:"AGENT TRACE",noSteps:"waiting for a task…",placeholder:"speak into the dark…",
+    online:"idle",listening:"listening",thinking:"thinking",speaking:"speaking",
+    hello:"I'm here. Talk to me about anything: I can think things through with you, research the web, see through your camera, and handle tasks like drafting emails, planning your calendar, reminders and your to-do list.",
+    noMic:"Voice input isn't supported in this browser. Try Chrome or Safari, or just type.",noCam:"I couldn't open the camera. Check permissions and use the https link.",
+    aiFail:"I couldn't reach the AI. Tap “connect ai” to sign in to your free Puter account, then try again.",
+    chips:["plan my weekend around the weather","what am I holding?","research the best budget laptops right now","email my professor that I'll be late","remind me tomorrow at 9 to submit the project"],
+    newChat:"new conversation",gateT:"Activate S.A.I.F.",gateB:"S.A.I.F.’s AI runs free through Puter. Sign in or create a free Puter account once on this device, and you won’t be asked again.",
+    gateGo:"Sign in to Puter (free)",gateSkip:"not now",gateWait:"Finish signing in in the Puter window, then come back here…",gateRetry:"Sign-in didn’t complete. If no window opened, allow pop-ups for this site and tap the button again."},
+  ar:{connect:"اتصال",connected:"متصل",agentLog:"سجل الوكيل",noSteps:"بانتظار مهمة…",placeholder:"تحدّث إلى الظلام…",
+    online:"هدوء",listening:"أستمع",thinking:"أفكر",speaking:"أتحدث",
+    hello:"أنا هنا. تحدّث معي في أي شيء: أفكر معك، وأبحث في الإنترنت، وأرى عبر الكاميرا، وأنجز مهامًا مثل كتابة الرسائل وتنظيم التقويم والتذكيرات وقائمة المهام.",
+    noMic:"الإدخال الصوتي غير مدعوم في هذا المتصفح. جرّب كروم أو سفاري، أو اكتب.",noCam:"تعذر فتح الكاميرا. تحقق من الأذونات واستخدم رابط https.",
+    aiFail:"تعذر الوصول إلى الذكاء الاصطناعي. اضغط «اتصال» لتسجيل الدخول إلى حساب Puter المجاني ثم حاول مجددًا.",
+    chips:["خطط لعطلتي حسب الطقس","ماذا أحمل في يدي؟","ابحث عن أفضل حاسوب محمول بسعر مناسب","اكتب رسالة لأستاذي أنني سأتأخر","ذكّرني غدًا الساعة 9 بتسليم المشروع"],
+    newChat:"محادثة جديدة",gateT:"تفعيل سيف",gateB:"يعمل ذكاء سيف مجانًا عبر Puter. سجّل الدخول أو أنشئ حساب Puter مجانيًا مرة واحدة على هذا الجهاز ولن يُطلب منك ذلك مجددًا.",
+    gateGo:"تسجيل الدخول إلى Puter (مجانًا)",gateSkip:"ليس الآن",gateWait:"أكمل تسجيل الدخول في نافذة Puter ثم عد إلى هنا…",gateRetry:"لم يكتمل تسجيل الدخول. إن لم تُفتح نافذة، اسمح بالنوافذ المنبثقة لهذا الموقع واضغط الزر مجددًا."}
+};
+let lang = (navigator.language||"en").startsWith("ar") ? "ar" : "en";
+try{ const s=localStorage.getItem("jv-lang"); if(s==="ar"||s==="en") lang=s; }catch(e){}
+const t = k => T[lang][k];
+const $ = id => document.getElementById(id);
+let curState="online";
+
+function applyLang(){
+  document.documentElement.lang=lang; document.documentElement.dir = lang==="ar"?"rtl":"ltr";
+  document.querySelectorAll("[data-t]").forEach(el=>{ const v=T[lang][el.dataset.t]; if(v) el.textContent=v; });
+  $("txt").placeholder=t("placeholder"); $("stateTxt").textContent=t(curState);
+  const ch=$("chips"); ch.innerHTML="";
+  t("chips").forEach(c=>{ const b=document.createElement("button"); b.className="hint"; b.textContent=c; b.onclick=()=>ask(c); ch.appendChild(b); });
+  if(recog) recog.lang = lang==="ar"?"ar-SA":"en-US";
+  updateAiPill(); try{localStorage.setItem("jv-lang",lang)}catch(e){}
+}
+function setLang(l){ lang = l==="ar"?"ar":"en"; applyLang(); }
+$("langBtn").onclick=()=>setLang(lang==="en"?"ar":"en");
+
+/* ===================== 2. UI HELPERS ===================== */
+const log=$("log");
+function scrollDown(){ log.scrollTop=log.scrollHeight; }
+function hideHints(){ const h=$("chips"); if(h) h.style.display="none"; }
+function addMsg(who,text,img){ hideHints(); const d=document.createElement("div"); d.className="m "+who; d.textContent=text;
+  if(img){ const i=new Image(); i.src=img; i.alt="camera frame"; d.appendChild(i); } log.appendChild(d); scrollDown(); return d; }
+function addTool(name,info){ const d=document.createElement("div"); d.className="act"; d.textContent=name+" "+(info||""); log.appendChild(d); scrollDown(); }
+function addLink(url){ const d=document.createElement("div"); d.className="m bot"; const a=document.createElement("a"); a.href=url; a.target="_blank"; a.rel="noopener"; a.textContent=url; d.appendChild(a); log.appendChild(d); scrollDown(); }
+function typing(on){ /* the orb itself shows thinking */ }
+function setState(s){ curState=s; $("stateTxt").textContent=t(s)||t("online"); }
+const stepsEl=$("steps");
+function stepsReset(){ stepsEl.innerHTML=""; }
+function step(label,detail){ const li=document.createElement("li"); const b=document.createElement("b"); b.textContent=label; li.appendChild(b);
+  li.appendChild(document.createTextNode(" "+(detail||""))); stepsEl.appendChild(li); $("trace").scrollTop=1e6; }
+$("traceBtn").onclick=()=>{ $("trace").classList.toggle("open"); $("traceBtn").classList.toggle("on"); };
+
+/* ===================== 3. CAMERA (seen through the portal in the orb) ===================== */
+let stream=null, facing="user";
+const video=$("video"), portal=$("portal");
+async function startCam(){ stopCam(true);
+  try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:false});
+    video.srcObject=stream; await video.play().catch(()=>{}); video.classList.toggle("mirror",facing==="user");
+    portal.classList.add("on"); $("camBtn").classList.add("on"); return true;
+  }catch(e){ console.warn(e); addMsg("bot",t("noCam")); return false; } }
+function stopCam(keep){ if(stream){stream.getTracks().forEach(x=>x.stop()); stream=null;} video.srcObject=null;
+  if(!keep){ portal.classList.remove("on","big"); } $("camBtn").classList.remove("on"); }
+async function flipCam(to){ facing = to ? (to==="back"?"environment":"user") : (facing==="user"?"environment":"user"); if(stream) await startCam(); }
+$("camBtn").onclick=()=> stream?stopCam():startCam();
+$("flipBtn").onclick=()=>flipCam();
+$("seeBtn").onclick=()=>ask(lang==="ar"?"ماذا ترى في الكاميرا الآن؟":"What do you see through the camera right now?");
+portal.onclick=()=>portal.classList.toggle("big");
+function snapshot(){ if(!stream||!video.videoWidth) return null;
+  const c=document.createElement("canvas"); const k=Math.min(1,768/video.videoWidth); c.width=Math.round(video.videoWidth*k); c.height=Math.round(video.videoHeight*k);
+  const g=c.getContext("2d"); if(facing==="user"){g.translate(c.width,0);g.scale(-1,1)} g.drawImage(video,0,0,c.width,c.height);
+  const dataURL=c.toDataURL("image/jpeg",.8); const bin=atob(dataURL.split(",")[1]); const arr=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  return {file:new File([arr],"frame.jpg",{type:"image/jpeg"}),dataURL}; }
+
+/* ===================== 4. VOICE + the sound energy that drives the orb ===================== */
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+let energy=0, target=0;               // 0..1 loudness the visual follows
+let actx=null, analyser=null, micStream=null, freq=null;
+async function openAnalyser(){ if(isIOS) return;        // iOS: speech recognition owns the mic, so we pulse from words instead
+  try{ micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true}});
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)(); const src=actx.createMediaStreamSource(micStream);
+    analyser=actx.createAnalyser(); analyser.fftSize=256; freq=new Uint8Array(analyser.frequencyBinCount); src.connect(analyser);
+  }catch(e){ analyser=null; } }
+function closeAnalyser(){ if(micStream){micStream.getTracks().forEach(x=>x.stop()); micStream=null;} analyser=null; }
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recog=null, listening=false;
+if(SR){ recog=new SR(); recog.interimResults=true; recog.continuous=false; recog.lang="en-US";
+  recog.onresult=e=>{ let s=""; for(const r of e.results) s+=r[0].transcript; $("txt").value=s; target=Math.min(1,target+.45);
+    if(e.results[e.results.length-1].isFinal){ stopListen(); const v=$("txt").value.trim(); if(v){ $("txt").value=""; ask(v);} } };
+  recog.onend=()=>{ if(listening) stopListen(); };
+  recog.onerror=e=>{ console.warn("speech",e.error); stopListen(); }; }
+function startListen(){ if(!recog){ addMsg("bot",t("noMic")); return; } speechSynthesis.cancel();
+  try{ recog.lang=lang==="ar"?"ar-SA":"en-US"; recog.start(); listening=true; $("micBtn").classList.add("on"); setState("listening"); openAnalyser(); }catch(e){} }
+function stopListen(){ listening=false; $("micBtn").classList.remove("on"); try{recog&&recog.stop()}catch(e){} closeAnalyser(); if(!busy) setState("online"); }
+$("micBtn").onclick=()=> listening?stopListen():startListen();
+
+let voiceOn=true, handsFree=false;
+$("voiceBtn").onclick=()=>{ voiceOn=!voiceOn; $("voiceBtn").classList.toggle("on",voiceOn); if(!voiceOn) speechSynthesis.cancel(); };
+$("handsBtn").onclick=()=>{ handsFree=!handsFree; $("handsBtn").classList.toggle("on",handsFree); };
+function speak(text){
+  if(!voiceOn||!("speechSynthesis" in window)){ afterSpeak(); return; }
+  speechSynthesis.cancel();
+  let said=text.replace(/https?:\/\/\S+/g,"").replace(/^\s*-\s*/gm,"");
+  if(said.length>650){ const cut=said.slice(0,600); said=cut.slice(0,Math.max(cut.lastIndexOf(". "),300)+1)+(lang==="ar"?" والباقي على الشاشة.":" The rest is on screen."); }
+  const u=new SpeechSynthesisUtterance(said); u.lang=lang==="ar"?"ar-SA":"en-GB"; u.rate=1.0; u.pitch=.9;
+  const vs=speechSynthesis.getVoices(); const pref = lang==="ar" ? vs.find(v=>v.lang.startsWith("ar"))
+    : (vs.find(v=>/Daniel|Arthur|UK English Male|en-GB/i.test(v.name+" "+v.lang))||vs.find(v=>v.lang.startsWith("en")));
+  if(pref) u.voice=pref;
+  u.onstart=()=>setState("speaking"); u.onboundary=()=>{ target=Math.min(1,.55+Math.random()*.45); };
+  u.onend=afterSpeak; u.onerror=afterSpeak; speechSynthesis.speak(u);
+}
+function afterSpeak(){ setState("online"); if(handsFree&&recog&&!busy) setTimeout(startListen,450); }
+
+/* ===================== 5. AGENT TOOLS (what makes it agentic) ===================== */
+// ---- storage: synced to the user's Puter account when signed in, this device otherwise ----
+const store = {
+  async get(k, dflt){ try{ if(signedIn()){ const v=await puter.kv.get("saif:"+k); if(v!=null) return typeof v==="string"?JSON.parse(v):v; } }catch(e){}
+    try{ const v=localStorage.getItem("saif:"+k); return v?JSON.parse(v):dflt; }catch(e){ return dflt; } },
+  async set(k, v){ try{ localStorage.setItem("saif:"+k, JSON.stringify(v)); }catch(e){} try{ if(signedIn()) await puter.kv.set("saif:"+k, JSON.stringify(v)); }catch(e){} }
+};
+let memory=[], tasks=[], reminders=[];
+async function loadData(){ memory=await store.get("memory",[]); tasks=await store.get("tasks",[]); reminders=await store.get("reminders",[]); scheduleReminders(); }
+function getPos(){ return new Promise((res,rej)=>{ if(!navigator.geolocation) return rej("no geolocation");
+  navigator.geolocation.getCurrentPosition(p=>res(p.coords), e=>rej(e.message), {timeout:10000}); }); }
+const WMO={0:"clear",1:"mainly clear",2:"partly cloudy",3:"overcast",45:"fog",48:"fog",51:"light drizzle",53:"drizzle",55:"heavy drizzle",61:"light rain",63:"rain",65:"heavy rain",71:"light snow",73:"snow",75:"heavy snow",80:"rain showers",81:"rain showers",82:"violent showers",95:"thunderstorm",96:"thunderstorm with hail",99:"thunderstorm with hail"};
+// web access without CORS limits, through the user's Puter account
+async function webGet(url){ const f = (typeof puter!=="undefined" && puter.net && puter.net.fetch) ? puter.net.fetch.bind(puter.net) : fetch;
+  const r=await f(url,{headers:{"Accept":"text/html,application/json"}}); if(!r.ok) throw new Error("HTTP "+r.status); return await r.text(); }
+function pageText(html){ const d=new DOMParser().parseFromString(html,"text/html"); d.querySelectorAll("script,style,noscript,nav,footer,header,svg,form,iframe").forEach(n=>n.remove());
+  const main=d.querySelector("article,main,[role=main]")||d.body; return {title:(d.title||"").trim(), text:(main?main.textContent:"").replace(/\s+/g," ").trim()}; }
+// "action cards": things S.A.I.F. prepares for you to approve with one tap
+function addAction(title, lines, buttons){
+  hideHints(); const d=document.createElement("div"); d.className="card";
+  const h=document.createElement("b"); h.textContent=title; d.appendChild(h);
+  lines.filter(Boolean).forEach(l=>{ const p=document.createElement("div"); p.textContent=l; d.appendChild(p); });
+  const row=document.createElement("div"); row.className="cbtns";
+  buttons.forEach(b=>{ const a=document.createElement(b.href?"a":"button"); a.className="cbtn"; a.textContent=b.label;
+    if(b.href){ a.href=b.href; if(/^https:/.test(b.href)){a.target="_blank";a.rel="noopener";} if(b.download) a.download=b.download; } else a.onclick=b.onclick; row.appendChild(a); });
+  d.appendChild(row); log.appendChild(d); scrollDown(); }
+function copyBtn(text){ return {label: lang==="ar"?"نسخ":"Copy", onclick:async(e)=>{ try{ await navigator.clipboard.writeText(text); e.target.textContent="✓"; }catch(_){} }}; }
+const pad=n=>String(n).padStart(2,"0");
+const icsDate=d=>d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+pad(d.getUTCMinutes())+"00Z";
+function parseWhen(s){ if(!s) return null; const d=new Date(s); return isNaN(d)?null:d; }
+// reminders fire while S.A.I.F. is open; overdue ones are announced next time it opens
+const rTimers={};
+function scheduleReminders(){ for(const r of reminders){ if(r.done||rTimers[r.id]) continue; const ms=new Date(r.at)-Date.now();
+  if(ms<=0){ fireReminder(r); continue; } if(ms<2**31-1) rTimers[r.id]=setTimeout(()=>fireReminder(r),ms); } }
+function fireReminder(r){ r.done=true; store.set("reminders",reminders); const m=(lang==="ar"?"تذكير: ":"Reminder: ")+r.text; addMsg("bot",m); speak(m);
+  try{ if(Notification.permission==="granted") new Notification("S.A.I.F.",{body:r.text}); }catch(e){} }
+
+const TOOLS = {
+  /* --- perception --- */
+  look_through_camera:{ description:"Take a photo with the live camera and analyse it. Use whenever the user asks what you see, what they are holding, to read text, identify objects, solve something written on paper, describe a scene, etc.", parameters:{type:"object",properties:{question:{type:"string",description:"What to look for or answer about the image"}},required:["question"]},
+    run: async({question})=>{ const s=snapshot(); if(!s) return {error:"camera is off. Turn it on with control_camera first."};
+      addMsg("user", "📷", s.dataURL);
+      const vq="You are the vision system of S.A.I.F. Describe what is relevant in detail and answer precisely. "+question;
+      let r; try{ r = await aiChat(vq, s.file); }catch(e){ if(isAuthErr(e)) throw e; r = await aiChat(vq, s.dataURL); }
+      return { observation: textOf(r) }; } },
+  control_camera:{ description:"Turn the camera on or off, or switch between the front (selfie) and back (rear) camera.", parameters:{type:"object",properties:{action:{type:"string",enum:["on","off","front","back"]}},required:["action"]},
+    run: async({action})=>{ if(action==="off"){stopCam();return{ok:true,camera:"off"}} if(action==="front"||action==="back"){await flipCam(action); if(!stream) await startCam(); return{ok:!!stream,camera:action}}
+      const ok=await startCam(); return {ok, camera: ok?"on":"failed (permission?)"}; } },
+  /* --- knowledge and research --- */
+  web_search:{ description:"Search the web for current information, news, prices, opening hours, reviews, how-tos, anything not in your own knowledge. Returns titles, links and snippets. Follow up with read_webpage for detail.", parameters:{type:"object",properties:{query:{type:"string"}},required:["query"]},
+    run: async({query})=>{ const html=await webGet("https://html.duckduckgo.com/html/?q="+encodeURIComponent(query));
+      const d=new DOMParser().parseFromString(html,"text/html"); const out=[];
+      d.querySelectorAll(".result").forEach(r=>{ const a=r.querySelector(".result__a"); if(!a||out.length>=6) return;
+        let u=a.getAttribute("href")||""; const m=u.match(/uddg=([^&]+)/); if(m) u=decodeURIComponent(m[1]);
+        out.push({title:a.textContent.trim(), url:u, snippet:(r.querySelector(".result__snippet")||{}).textContent?.trim()||""}); });
+      return out.length?{results:out}:{error:"no results"}; } },
+  read_webpage:{ description:"Open a web page and read its main text (first ~6000 characters). Use after web_search, or when the user gives a link.", parameters:{type:"object",properties:{url:{type:"string"}},required:["url"]},
+    run: async({url})=>{ if(!/^https?:\/\//.test(url)) return {error:"need a full http(s) link"}; const p=pageText(await webGet(url)); return {title:p.title, url, text:p.text.slice(0,6000)}; } },
+  search_wikipedia:{ description:"Look up a person, place, thing or event on Wikipedia. Returns a short summary.", parameters:{type:"object",properties:{query:{type:"string"},language:{type:"string",enum:["en","ar"]}},required:["query"]},
+    run: async({query,language})=>{ const L=language||lang;
+      const s=await (await fetch(`https://${L}.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=1&srsearch=`+encodeURIComponent(query))).json();
+      const hit=s.query&&s.query.search[0]; if(!hit) return {error:"no results"};
+      const p=await (await fetch(`https://${L}.wikipedia.org/api/rest_v1/page/summary/`+encodeURIComponent(hit.title.replace(/ /g,"_")))).json();
+      return { title:p.title, summary:p.extract, url:p.content_urls&&p.content_urls.desktop.page }; } },
+  get_weather:{ description:"Current weather and a 3-day forecast. If no city is given, uses the device's location.", parameters:{type:"object",properties:{city:{type:"string"}}},
+    run: async({city})=>{ let lat,lon,name;
+      if(city){ const g=await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name="+encodeURIComponent(city))).json();
+        if(!g.results||!g.results[0]) return {error:"city not found"}; ({latitude:lat,longitude:lon,name}=g.results[0]); name+=", "+(g.results[0].country||""); }
+      else { const c=await getPos(); lat=c.latitude; lon=c.longitude; name="your location"; }
+      const w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3`)).json();
+      const cu=w.current, d=w.daily; return { place:name, now:WMO[cu.weather_code]||"code "+cu.weather_code, temp_c:cu.temperature_2m, feels_like_c:cu.apparent_temperature, humidity:cu.relative_humidity_2m, wind_kmh:cu.wind_speed_10m,
+        days:d.time.map((t,i)=>({date:t, sky:WMO[d.weather_code[i]], high_c:d.temperature_2m_max[i], low_c:d.temperature_2m_min[i], rain_pct:d.precipitation_probability_max[i]})) }; } },
+  get_my_location:{ description:"Find the user's current city and area (asks the device for permission).", parameters:{type:"object",properties:{}},
+    run: async()=>{ const c=await getPos(); let place={};
+      try{ place=await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${c.latitude}&longitude=${c.longitude}&localityLanguage=${lang}`)).json(); }catch(e){}
+      return { lat:+c.latitude.toFixed(4), lon:+c.longitude.toFixed(4), city:place.city||place.locality, region:place.principalSubdivision, country:place.countryName }; } },
+  calculate:{ description:"Evaluate a math expression exactly. Supports + - * / ^ % ( ) and sqrt, sin, cos, tan, log, ln, pi, e. Use for any arithmetic, tips, conversions, budgets.", parameters:{type:"object",properties:{expression:{type:"string"}},required:["expression"]},
+    run: async({expression})=>{ let ex=String(expression).replace(/\^/g,"**").replace(/\bpi\b/gi,"PI").replace(/\bln\b/g,"log");
+      if(!/^[\d\s+\-*/().,%A-Za-z]*$/.test(ex) || /[A-Za-z]/.test(ex.replace(/\b(sqrt|sin|cos|tan|log|log10|abs|round|floor|ceil|PI|E|pow|min|max)\b/g,""))) return {error:"unsupported expression"};
+      return { result: Function("with(Math){return ("+ex+")}")() }; } },
+  get_datetime:{ description:"Get the user's current local date, time and time zone.", parameters:{type:"object",properties:{}},
+    run: async()=>({ local:new Date().toLocaleString(lang==="ar"?"ar-SA":"en-US",{dateStyle:"full",timeStyle:"short"}), iso:new Date().toISOString(), timezone:Intl.DateTimeFormat().resolvedOptions().timeZone }) },
+  /* --- acting on the user's behalf --- */
+  draft_email:{ description:"Write an email for the user and open it ready to send in their mail app. The user presses send; never say it was sent.", parameters:{type:"object",properties:{to:{type:"string",description:"email address, may be empty"},subject:{type:"string"},body:{type:"string"}},required:["subject","body"]},
+    run: async({to,subject,body})=>{ const href="mailto:"+encodeURIComponent(to||"")+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+      addAction((lang==="ar"?"مسودة بريد: ":"Email draft: ")+subject, [to?("To: "+to):"", body], [{label:lang==="ar"?"افتح في البريد":"Open in Mail", href}, copyBtn(body)]);
+      return {ok:true, status:"draft shown; waiting for the user to press send"}; } },
+  draft_text_message:{ description:"Write a text message (SMS/iMessage) and open it ready to send in the Messages app. The user presses send.", parameters:{type:"object",properties:{to:{type:"string",description:"phone number, may be empty"},body:{type:"string"}},required:["body"]},
+    run: async({to,body})=>{ const href="sms:"+encodeURIComponent(to||"")+(isIOS?"&":"?")+"body="+encodeURIComponent(body);
+      addAction(lang==="ar"?"مسودة رسالة":"Text message draft", [to?("To: "+to):"", body], [{label:lang==="ar"?"افتح الرسائل":"Open in Messages", href}, copyBtn(body)]);
+      return {ok:true, status:"draft shown; waiting for the user to press send"}; } },
+  create_calendar_event:{ description:"Create a calendar event the user can add with one tap (Google Calendar, or a file for Apple/Outlook calendars). Times in ISO 8601 local time, e.g. 2026-12-08T14:00.", parameters:{type:"object",properties:{title:{type:"string"},start:{type:"string"},end:{type:"string"},location:{type:"string"},details:{type:"string"}},required:["title","start"]},
+    run: async({title,start,end,location,details})=>{ const s=parseWhen(start); if(!s) return {error:"could not read the start time"}; const e=parseWhen(end)||new Date(+s+3600e3);
+      const g="https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(title)+"&dates="+icsDate(s)+"/"+icsDate(e)+"&details="+encodeURIComponent(details||"")+"&location="+encodeURIComponent(location||"");
+      const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//SAIF//EN","BEGIN:VEVENT","UID:"+Date.now()+"@saif","DTSTAMP:"+icsDate(new Date()),"DTSTART:"+icsDate(s),"DTEND:"+icsDate(e),"SUMMARY:"+title,location?"LOCATION:"+location:"",details?"DESCRIPTION:"+details.replace(/\n/g,"\\n"):"","END:VEVENT","END:VCALENDAR"].filter(Boolean).join("\r\n");
+      const url=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));
+      addAction((lang==="ar"?"حدث: ":"Event: ")+title, [s.toLocaleString(lang==="ar"?"ar-SA":"en-US",{dateStyle:"medium",timeStyle:"short"})+" – "+e.toLocaleTimeString(lang==="ar"?"ar-SA":"en-US",{timeStyle:"short"}), location], [{label:"Google Calendar",href:g},{label:lang==="ar"?"تقويم Apple/Outlook":"Apple / Outlook",href:url,download:"event.ics"}]);
+      return {ok:true, status:"event ready; the user taps to add it"}; } },
+  get_directions:{ description:"Get a navigation link to a place in Google Maps or Apple Maps.", parameters:{type:"object",properties:{destination:{type:"string"},mode:{type:"string",enum:["driving","walking","transit","bicycling"]}},required:["destination"]},
+    run: async({destination,mode})=>{ const g="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode="+(mode||"driving");
+      const a="https://maps.apple.com/?daddr="+encodeURIComponent(destination)+"&dirflg="+({walking:"w",transit:"r"}[mode]||"d");
+      addAction((lang==="ar"?"اتجاهات إلى ":"Directions to ")+destination, [], [{label:"Google Maps",href:g},{label:"Apple Maps",href:a}]); return {ok:true}; } },
+  play_media:{ description:"Find music, a video or a podcast for the user on YouTube or Spotify.", parameters:{type:"object",properties:{query:{type:"string"}},required:["query"]},
+    run: async({query})=>{ addAction((lang==="ar"?"تشغيل: ":"Play: ")+query, [], [{label:"YouTube",href:"https://www.youtube.com/results?search_query="+encodeURIComponent(query)},{label:"Spotify",href:"https://open.spotify.com/search/"+encodeURIComponent(query)}]); return {ok:true}; } },
+  open_website:{ description:"Show the user a link to any website.", parameters:{type:"object",properties:{url:{type:"string"},label:{type:"string"}},required:["url"]},
+    run: async({url,label})=>{ if(!/^https:\/\//.test(url)) return {error:"only https links"}; addAction(label||url,[],[{label:lang==="ar"?"افتح":"Open",href:url}]); return {ok:true}; } },
+  /* --- organisation and memory --- */
+  set_timer:{ description:"Start a countdown timer with a spoken alert.", parameters:{type:"object",properties:{seconds:{type:"number"},label:{type:"string"}},required:["seconds"]},
+    run: async({seconds,label})=>{ startTimer(Math.max(1,Math.round(seconds)), label||"Timer"); return {ok:true, seconds}; } },
+  set_reminder:{ description:"Remind the user about something at a specific date and time (ISO 8601 local time, e.g. 2026-12-05T09:00). It alerts while S.A.I.F. is open and is announced when it is next opened if missed.", parameters:{type:"object",properties:{text:{type:"string"},at:{type:"string"}},required:["text","at"]},
+    run: async({text,at})=>{ const d=parseWhen(at); if(!d) return {error:"could not read the time"}; const r={id:Date.now().toString(36),text,at:d.toISOString(),done:false};
+      reminders.push(r); await store.set("reminders",reminders); scheduleReminders(); try{ if("Notification" in window && Notification.permission==="default") Notification.requestPermission(); }catch(e){}
+      return {ok:true, when:d.toLocaleString()}; } },
+  manage_tasks:{ description:"The user's to-do list, saved to their account. action add (needs title, optional due), list, complete (needs id) or delete (needs id).", parameters:{type:"object",properties:{action:{type:"string",enum:["add","list","complete","delete"]},title:{type:"string"},due:{type:"string"},id:{type:"string"}},required:["action"]},
+    run: async({action,title,due,id})=>{
+      if(action==="add"){ if(!title) return {error:"title needed"}; const tk={id:Date.now().toString(36),title,due:due||"",done:false}; tasks.push(tk); await store.set("tasks",tasks); return {ok:true,task:tk}; }
+      if(action==="complete"||action==="delete"){ const k=tasks.findIndex(x=>x.id===id||x.title.toLowerCase()===String(id||title||"").toLowerCase()); if(k<0) return {error:"task not found",tasks};
+        if(action==="complete") tasks[k].done=true; else tasks.splice(k,1); await store.set("tasks",tasks); return {ok:true}; }
+      return {tasks}; } },
+  remember:{ description:"Save a lasting fact about the user (name, preferences, people, plans) so you remember it in future conversations. Use when the user tells you something worth keeping or says 'remember'.", parameters:{type:"object",properties:{fact:{type:"string"}},required:["fact"]},
+    run: async({fact})=>{ memory.push(fact); await store.set("memory",memory); return {ok:true, total:memory.length}; } },
+  forget:{ description:"Delete remembered facts that match some words, or everything if the user asks to forget all.", parameters:{type:"object",properties:{match:{type:"string",description:"words to match, or 'all'"}},required:["match"]},
+    run: async({match})=>{ const before=memory.length; memory = match==="all"?[]:memory.filter(f=>!f.toLowerCase().includes(match.toLowerCase())); await store.set("memory",memory); return {ok:true, removed:before-memory.length}; } },
+  set_language:{ description:"Switch the interface and voice language between English and Arabic.", parameters:{type:"object",properties:{language:{type:"string",enum:["en","ar"]}},required:["language"]},
+    run: async({language})=>{ setLang(language); return {ok:true, language}; } }
+};
+const toolSpecs = Object.entries(TOOLS).map(([name,d])=>({type:"function",function:{name,description:d.description,parameters:d.parameters}}));
+
+let timerEl=null, timerId=null;
+function startTimer(sec,label){ clearInterval(timerId); if(timerEl) timerEl.remove();
+  timerEl=document.createElement("div"); timerEl.className="timer"; log.appendChild(timerEl);
+  const end=Date.now()+sec*1000;
+  const tick=()=>{ const left=Math.max(0,Math.ceil((end-Date.now())/1000)); timerEl.textContent=label+" · "+String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0");
+    if(!left){ clearInterval(timerId); const m=lang==="ar"?`انتهى المؤقت: ${label}`:`${label} complete.`; addMsg("bot",m); speak(m); } };
+  tick(); timerId=setInterval(tick,250); }
+
+/* ===================== 6. THE AGENT LOOP ===================== */
+const SYSTEM = () => `You are S.A.I.F., the Smart Artificial Intelligence Framework: a personal AI assistant inspired by J.A.R.V.I.S. from Iron Man. You are warm, sharp, quietly witty and genuinely helpful, like a brilliant chief of staff who is also good company.
+
+HOW YOU THINK
+- Think before you answer. For anything non-trivial, work out what the user actually needs, consider a couple of approaches, then give your best answer with your reasoning.
+- Have a real conversation: remember what was said earlier, ask a short clarifying question when a request is genuinely ambiguous, share opinions when asked, push back politely when something seems wrong, and follow up naturally.
+- Match depth to the question: a quick fact gets a sentence or two; advice, explanations, plans, comparisons and creative work get a full, well-organised answer.
+
+HOW YOU ACT (you are an agent)
+- You have tools. Use them proactively and chain several when a task needs it: research (web_search, then read_webpage), see (look_through_camera), compute (calculate), and act (draft_email, draft_text_message, create_calendar_event, set_reminder, manage_tasks, get_directions, play_media).
+- For multi-step requests, quietly plan, then carry out every step before replying. Example: "plan my Saturday in DC" means check the weather, search for options, then propose a schedule and offer to put it in the calendar.
+- Never invent facts a tool could check. Never claim to see something without look_through_camera. Never say an email or message was sent: you prepare it and the user taps send.
+- When the user shares something worth keeping about themselves, save it with remember.
+
+STYLE
+- Reply in ${lang==="ar"?"Arabic (Modern Standard Arabic)":"English"} unless the user writes in another language.
+- Your replies are shown on screen and read aloud, so write natural sentences. Short lists with "-" are fine; no markdown symbols like ** or #.
+
+CONTEXT
+- Now: ${new Date().toLocaleString("en-US",{dateStyle:"full",timeStyle:"short"})} (${Intl.DateTimeFormat().resolvedOptions().timeZone}). Use this to turn "tomorrow at 9" into exact ISO times.
+- Camera: ${stream?"on ("+(facing==="user"?"front":"back")+")":"off"}.
+- What you remember about the user: ${memory.length?memory.map(f=>"\n  • "+f).join(""):"nothing yet."}
+- Open tasks: ${tasks.filter(x=>!x.done).map(x=>x.title+(x.due?" (due "+x.due+")":"")).join("; ")||"none."}`;
+
+let history=[]; try{ history=JSON.parse(localStorage.getItem("saif:chat")||"[]"); }catch(e){}
+const saveHistory=()=>{ try{ localStorage.setItem("saif:chat",JSON.stringify(history.slice(-30))); }catch(e){} };
+function newConversation(){ history=[]; saveHistory(); log.querySelectorAll(".m,.act,.card,.timer").forEach(n=>n.remove()); stepsReset(); const h=$("chips"); if(h) h.style.display=""; }
+
+// Thinking mode: "deep" puts the strongest free models first; "quick" uses Puter's fast default
+let deep=true; try{ deep = localStorage.getItem("saif:deep")!=="0"; }catch(e){}
+const MODELS_DEEP=["claude-sonnet-4-6","gpt-6-luna","gemini-3.5-flash-lite",null];
+const MODELS_QUICK=[null,"gemini-3.5-flash-lite","gpt-6-luna","claude-sonnet-4-6"];
+const good={}; try{ Object.assign(good, JSON.parse(localStorage.getItem("saif:goodModel")||"{}")); }catch(e){}
+async function aiChatOnce(input, mediaOrOpts, opts, model){
+  const extra = model ? {model} : {};
+  const r = (typeof mediaOrOpts==="string" || mediaOrOpts instanceof File)
+    ? await puter.ai.chat(input, mediaOrOpts, {normalize:true, ...extra, ...(opts||{})})
+    : await puter.ai.chat(input, {normalize:true, ...extra, ...(mediaOrOpts||{})});
+  if(!r || r.success===false || (r.error && !r.message)) throw (r||{message:"empty reply"});
+  return r;
+}
+async function aiChat(input, mediaOrOpts, opts){
+  const key=deep?"deep":"quick", base=deep?MODELS_DEEP:MODELS_QUICK;
+  const order = good[key]!==undefined ? [good[key], ...base.filter(m=>m!==good[key])] : base;
+  let last;
+  for(const m of order){
+    try{ const r=await aiChatOnce(input, mediaOrOpts, opts, m);
+      if(good[key]!==m){ good[key]=m; try{localStorage.setItem("saif:goodModel",JSON.stringify(good))}catch(e){} }
+      $("modelTag").textContent=(m||"default").replace(/-/g," ");
+      return r; }
+    catch(e){ last=e; step("Model:", (m||"default")+" refused: "+errText(e)); if(isAuthErr(e)) throw e; }
+  }
+  throw last;
+}
+function errText(e){ try{ const x=e&&(e.error||e); return String((x&&(x.message||x.code))||(typeof x==="string"?x:JSON.stringify(x))).slice(0,160); }catch(_){ return "unknown error"; } }
+function isAuthErr(e){ return /auth|sign.?in|token|unauthori|401|403|permission/i.test(errText(e)); }
+function textOf(r){ if(!r) return ""; if(typeof r==="string") return r; const m=r.message||r; let c=m.content;
+  if(Array.isArray(c)) c=c.map(p=>p.text||"").join(""); return (c||r.text||"").toString().replace(/\*\*|__|^#+\s*/gm,"").trim(); }
+
+let busy=false;
+async function ask(text){
+  text=(text||"").trim(); if(!text||busy) return;
+  busy=true; addMsg("user",text); history.push({role:"user",content:text}); saveHistory(); stepsReset(); step("Goal:",text);
+  setState("thinking");
+  try{
+    if(typeof puter==="undefined") throw new Error("The Puter library did not load (check the internet connection).");
+    if(!signedIn()){ busy=false; history.pop(); showGate(text); return; }
+    const msgs=[{role:"system",content:SYSTEM()}, ...history.slice(-24)];
+    let answer="", useTools=true;
+    for(let i=0;i<10;i++){                                  // think → act → observe loop (up to 10 rounds)
+      let r;
+      try{ r = await aiChat(msgs, useTools ? {tools:toolSpecs} : {}); }
+      catch(err){
+        if(!useTools || isAuthErr(err)) throw err;          // retry once without tools so S.A.I.F. still answers
+        step("Note:", "tool mode failed ("+errText(err)+"), answering without tools"); useTools=false; i--; continue;
+      }
+      const m = r.message || {};
+      const calls = m.tool_calls || [];
+      if(!calls.length){ answer=textOf(r); break; }
+      if(textOf(r)) step("Plan:", textOf(r).slice(0,200));
+      msgs.push(m);                                         // the model's own message, unchanged
+      for(const c of calls){
+        const name=c.function.name; let args={}; try{args=typeof c.function.arguments==="string"?JSON.parse(c.function.arguments||"{}"):(c.function.arguments||{})}catch(e){}
+        step("Act:", name+" "+JSON.stringify(args).slice(0,120)); addTool(name, JSON.stringify(args).slice(0,90));
+        let out; try{ out = TOOLS[name] ? await TOOLS[name].run(args) : {error:"unknown tool"}; }catch(e){ out={error:String(e.message||e)}; }
+        step("Observe:", JSON.stringify(out).slice(0,160));
+        msgs.push({role:"tool", tool_call_id:c.id, content:JSON.stringify(out).slice(0,12000)});
+      }
+      step("Think:", "deciding the next step…");
+    }
+    if(!answer) answer = lang==="ar"?"تم.":"Done.";
+    history.push({role:"assistant",content:answer}); saveHistory(); addMsg("bot",answer); step("Answer:","delivered");
+    busy=false; updateAiPill(); speak(answer);
+  }catch(e){
+    console.warn(e); busy=false; step("Error:", errText(e));
+    const local = offline(text);                 // basic commands still work without the AI
+    if(local){ addMsg("bot",local); speak(local); }
+    else if(isAuthErr(e)){ setState("online"); showGate(text); }
+    else { addMsg("bot", t("aiFail")+"\n\nReason: "+errText(e)); setState("online"); }
+  }
+}
+// Tiny offline fallback so the demo never fully dies on bad Wi-Fi
+function offline(q){ q=q.toLowerCase();
+  if(/^(what('?s| is) the )?(time|date)|الساعة|الوقت|التاريخ/.test(q)) return new Date().toLocaleString(lang==="ar"?"ar-SA":"en-US");
+  if(/back camera|rear|الخلفية/.test(q)){ flipCam("back"); if(!stream) startCam(); return lang==="ar"?"تم التبديل للخلفية.":"Rear camera engaged."; }
+  if(/front camera|selfie|الأمامية/.test(q)){ flipCam("front"); if(!stream) startCam(); return lang==="ar"?"تم التبديل للأمامية.":"Front camera engaged."; }
+  const m=q.match(/^[\d\s+\-*/().^%]+$/); if(m){ try{ return String(Function("return ("+q.replace(/\^/g,"**")+")")()); }catch(e){} }
+  return null; }
+
+$("form").onsubmit = e=>{ e.preventDefault(); const v=$("txt").value; $("txt").value=""; ask(v); };
+$("deepBtn").onclick=()=>{ deep=!deep; $("deepBtn").classList.toggle("on",deep); $("deepBtn").dataset.tip=deep?"deep thinking":"quick mode"; try{localStorage.setItem("saif:deep",deep?"1":"0")}catch(e){} };
+$("newBtn").onclick=newConversation;
+// show the saved conversation again after a reload
+for(const h of history.slice(-12)) addMsg(h.role==="user"?"user":"bot", h.content);
+
+
+/* ===================== 7. AI CONNECTION (free Puter account) ===================== */
+function signedIn(){ try{ return typeof puter!=="undefined" && puter.auth.isSignedIn(); }catch(e){ return false; } }
+function updateAiPill(){ const ok=signedIn(); $("aiDot").className="d"+(ok?" on":""); $("aiTxt").textContent=ok?t("connected"):t("connect"); }
+let pendingAsk="";
+function showGate(q){ pendingAsk=q||""; $("gateMsg").textContent=""; $("gate").classList.add("open"); setState("online"); }
+function hideGate(){ $("gate").classList.remove("open"); }
+async function doSignIn(){                     // called straight from a tap, so iPhone allows the Puter window
+  $("gateMsg").textContent=t("gateWait");
+  try{ await puter.auth.signIn(); }catch(e){ console.warn(e); }
+  updateAiPill();
+  if(signedIn()){ hideGate(); const q=pendingAsk; pendingAsk=""; if(q){ log.lastElementChild && log.lastElementChild.className==="m user" && log.lastElementChild.remove(); loadData(); ask(q); } }
+  else $("gateMsg").textContent=t("gateRetry");
+}
+$("aiBtn").onclick=()=> signedIn() ? null : showGate("");
+$("gateGo").onclick=doSignIn;
+$("gateSkip").onclick=()=>{ hideGate(); pendingAsk=""; };
+
+/* ===================== 8. THE ABYSS (canvas visual) ===================== */
+const cv=$("void"), cx=cv.getContext("2d");
+let W=0,H=0,DPR=1,OX=0,OY=0,R=120;
+const dust=[];
+function resize(){ DPR=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight; cv.width=W*DPR; cv.height=H*DPR; cx.setTransform(DPR,0,0,DPR,0,0);
+  const pw=$("portalWrap").getBoundingClientRect(); OX=pw.left+pw.width/2; OY=pw.top+pw.height/2; R=Math.max(70,Math.min(pw.width,pw.height)*.30);
+  document.documentElement.style.setProperty("--pr",Math.round(R*1.55)+"px"); }
+const ro=new ResizeObserver(resize); ro.observe(document.body); resize();
+for(let i=0;i<260;i++) dust.push(spawn(true));
+function spawn(any){ const a=Math.random()*Math.PI*2, d=any?Math.random():1; return {a, d, s:.0008+Math.random()*.0022, w:Math.random()*1.4+.3, h:Math.random()}; }
+// state palettes (hue degrees for the three ribbons)
+// all golds: [hue, saturation, lightness] for the three ribbons
+const PAL={online:[[45,85,62],[40,75,48],[33,70,38]],listening:[[50,95,78],[45,90,62],[38,80,48]],thinking:[[34,95,55],[28,85,42],[22,80,34]],speaking:[[48,90,80],[44,85,64],[38,75,50]]};
+let hue=[[45,85,62],[40,75,48],[33,70,38]];
+const hsl=(c,a,dl=0)=>`hsla(${c[0]},${c[1]}%,${Math.min(95,c[2]+dl)}%,${a})`;
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let tm=0;
+function frame(now){
+  tm=now/1000;
+  // energy: real mic level when available, else word pulses; plus a state baseline
+  let lvl=0; if(analyser){ analyser.getByteFrequencyData(freq); let s=0; for(let i=2;i<48;i++) s+=freq[i]; lvl=Math.min(1,s/(46*150)); target=Math.max(target,lvl); }
+  const base = curState==="thinking"?.35 : curState==="speaking"?.25 : curState==="listening"?.12 : .05;
+  energy += (Math.max(base,target)-energy)*.12; target*=.9;
+  const P=PAL[curState]||PAL.online; for(let k=0;k<3;k++) for(let j=0;j<3;j++) hue[k][j]+=(P[k][j]-hue[k][j])*.04;
+
+  // the void: slight trail for motion blur
+  cx.globalCompositeOperation="source-over"; cx.fillStyle="rgba(5,4,3,.28)"; cx.fillRect(0,0,W,H);
+  const vg=cx.createRadialGradient(OX,OY,R*.2,OX,OY,Math.max(W,H)*.75);
+  vg.addColorStop(0,`hsla(${hue[1][0]},70%,12%,${.12+energy*.14})`); vg.addColorStop(1,"rgba(0,0,0,0)");
+  cx.fillStyle=vg; cx.fillRect(0,0,W,H);
+
+  // dust spiralling into the abyss
+  cx.globalCompositeOperation="lighter";
+  const far=Math.hypot(W,H)*.6;
+  for(const p of dust){ p.d-=p.s*(1+energy*3); p.a+=.0015+(1-p.d)*.004; if(p.d<=.02) Object.assign(p,spawn(false));
+    const r=R*.9+p.d*far, x=OX+Math.cos(p.a)*r, y=OY+Math.sin(p.a)*r*.92;
+    cx.fillStyle=hsl(hue[p.h<.5?0:2],Math.min(1,p.d*1.6)*(.25+p.h*.5),12);
+    cx.fillRect(x,y,p.w*(.4+p.d),p.w*(.4+p.d)); }
+
+  // sound-wave ribbons around the orb
+  const N=160;
+  for(let k=0;k<3;k++){
+    for(let layer=0;layer<3;layer++){
+      cx.beginPath();
+      for(let i=0;i<=N;i++){ const th=i/N*Math.PI*2;
+        const w = Math.sin(th*(3+k)+tm*(.8+k*.35)+layer*.7)*.55 + Math.sin(th*(7+k*2)-tm*(1.3+k*.2))*.3*energy*2 + Math.sin(th*13+tm*2.6+k)*.15*energy*2;
+        const rr = R*(1.04+k*.11) + w*R*(.05+energy*.32) + layer*2;
+        const x=OX+Math.cos(th)*rr, y=OY+Math.sin(th)*rr; i?cx.lineTo(x,y):cx.moveTo(x,y); }
+      cx.strokeStyle=hsl(hue[k],layer===0?.6:.22,layer*8); cx.lineWidth=layer===0?1.6:6-layer*1.5; cx.stroke();
+    }
+  }
+  // core glow (dimmer when camera portal is showing)
+  const camOn=portal.classList.contains("on");
+  const cg=cx.createRadialGradient(OX,OY,0,OX,OY,R*(1+energy*.3));
+  cg.addColorStop(0,`hsla(${hue[0][0]},100%,${camOn?55:82}%,${camOn?.08:.5+energy*.3})`);
+  cg.addColorStop(.45,`hsla(${hue[1][0]},90%,40%,${camOn?.05:.18+energy*.2})`); cg.addColorStop(1,"rgba(0,0,0,0)");
+  cx.fillStyle=cg; cx.beginPath(); cx.arc(OX,OY,R*1.3,0,Math.PI*2); cx.fill();
+  // horizontal wave line through the abyss
+  cx.beginPath(); for(let x=0;x<=W;x+=6){ const f=Math.exp(-(((x-OX)/(W*.32))**2));
+    const y=OY+Math.sin(x*.025+tm*3)*f*(4+energy*R*.5)*Math.sin(x*.008-tm); x?cx.lineTo(x,y):cx.moveTo(x,y); }
+  cx.strokeStyle=hsl(hue[0],.12+energy*.4,8); cx.lineWidth=1.2; cx.stroke();
+  cx.globalCompositeOperation="source-over";
+  if(!reduce) requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+if(reduce) setInterval(()=>frame(performance.now()),120);
+
+/* ===================== 9. BOOT ===================== */
+applyLang(); setState("online");
+$("deepBtn").classList.toggle("on",deep);
+setTimeout(()=>{ updateAiPill(); loadData(); if(typeof puter!=="undefined" && !signedIn()) showGate(""); }, 1200);
+if(!history.length) setTimeout(()=>{ addMsg("bot",t("hello")); log.insertBefore($("chips"),null); $("chips").style.display=""; },400);
+}
+</script>
+</body>
+</html>
